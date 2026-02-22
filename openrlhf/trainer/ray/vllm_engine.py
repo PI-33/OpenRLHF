@@ -166,7 +166,9 @@ class LLMRayActor:
         hf_tokenizer,
         num_samples: int = 1,
     ):
-        """Generate N samples for a single prompt."""
+        """Generate N samples for a single prompt, then batch-compute rewards."""
+
+        # ======== Phase 1: 并行生成 N 个 output（与原逻辑相同）========
         tasks = [
             self.executor.execute(
                 prompt=prompt,
@@ -178,7 +180,49 @@ class LLMRayActor:
             )
             for _ in range(num_samples)
         ]
-        return await asyncio.gather(*tasks)
+        outputs = list(await asyncio.gather(*tasks))
+
+        # ======== Phase 2: 批量调用 reward_func 计算矩阵奖励 ========
+        if (
+            hasattr(self.executor, "reward_func")
+            and self.executor.reward_func is not None
+            and num_samples > 0
+        ):
+            queries = [
+                hf_tokenizer.decode(o["observation_tokens"], skip_special_tokens=False)
+                for o in outputs
+            ]
+            prompts_list = [o["prompt"] for o in outputs]
+            labels_list = [o.get("case_response", "") for o in outputs]
+
+            try:
+                rewards_result = await asyncio.to_thread(
+                    self.executor.reward_func, queries, prompts_list, labels_list
+                )
+            except Exception as e:
+                from openrlhf.utils.logging_utils import init_logger
+                _logger = init_logger(__name__)
+                _logger.warning(f"[generate_responses] reward_func failed: {e}")
+                rewards_result = None
+
+            if rewards_result is not None:
+                for i, o in enumerate(outputs):
+                    if isinstance(rewards_result, dict):
+                        o["reward"] = float(rewards_result["rewards"][i])
+                        o["scores"] = float(
+                            rewards_result.get("scores", rewards_result["rewards"])[i]
+                        )
+                        extra = rewards_result.get("extra_logs", {})
+                        for k, v in extra.items():
+                            if hasattr(v, "__getitem__"):
+                                o["extra_logs"][k] = float(v[i])
+                            else:
+                                o["extra_logs"][k] = float(v)
+                    else:
+                        o["reward"] = float(rewards_result[i])
+                        o["scores"] = float(rewards_result[i])
+
+        return outputs
 
 
 def create_vllm_engines(

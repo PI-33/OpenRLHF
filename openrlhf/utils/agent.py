@@ -199,8 +199,8 @@ class SingleTurnAgentExecutor(AgentExecutorBase):
             "prompt": prompt,
             "label": label,
             # Token/text observations and action span.
-            "observation_tokens": observation_token_ids,
-            "action_ranges": action_ranges,
+            "observation_tokens": observation_token_ids,    # prompt + code response tokens
+            "action_ranges": action_ranges, # 生成区间
             "rollout_log_probs": rollout_log_probs,
             # Truncation flag (finish_reason == "length")
             "truncated": is_truncated,
@@ -210,24 +210,47 @@ class SingleTurnAgentExecutor(AgentExecutorBase):
             "extra_logs": {},
         }
 
-        # Compute reward/score after generation.
-        if self.reward_endpoints:
+        # ========== 从 label (case prompt) 生成 case response ==========
+        # 当 label 是一个格式化后的 prompt（如通过 apply_chat_template 生成的 case prompt）时，
+        # 也调用模型生成回复。通过 label 文本长度 > 100 来判断是否为需要生成的 prompt
+        # （正常的标准答案如 "2" 或 "x=3" 远短于此，而 chat_template 格式化的 prompt 通常几百字符）。
+        case_response_text = ""
+        if label and len(label.strip()) > 100:
             try:
-                query = hf_tokenizer.decode(output["observation_tokens"], skip_special_tokens=False)
-                if self.reward_func:
-                    rewards_info_list = await self._fetch_rewards_via_func([query], [prompt], [label])
-                else:
-                    rewards_info_list = await self._fetch_rewards_via_http([query], [prompt], [label])
-                rewards_info = rewards_info_list[0] if rewards_info_list else None
-                if rewards_info:
-                    output.update(
-                        reward=rewards_info.get("rewards"),
-                        scores=rewards_info.get("scores") or rewards_info.get("rewards"),
-                        extra_logs=rewards_info.get("extra_logs") or {},
+                label_token_ids = hf_tokenizer(
+                    label, add_special_tokens=False, return_tensors="pt"
+                )["input_ids"][0].tolist()
+                max_label_length = max_length - sampling_params.max_tokens
+                if len(label_token_ids) > max_label_length:
+                    logger.warning(
+                        f"Label/case prompt length ({len(label_token_ids)}) exceeds "
+                        f"max ({max_label_length}). Truncating."
                     )
-            except Exception as e:
-                logger.info(f"[SingleTurnExecutor] Failed to fetch reward from remote RM: {e}")
+                    label_token_ids = label_token_ids[-max_label_length:]
 
+                case_request_output = await llm_engine.generate(
+                    label_token_ids, deepcopy(sampling_params)
+                )
+                case_generation_output = case_request_output.outputs[0]
+                case_action_ids = case_generation_output.token_ids
+                case_response_text = hf_tokenizer.decode(
+                    case_action_ids, skip_special_tokens=False
+                )
+                logger.info(
+                    f"[SingleTurnExecutor] Generated case response, "
+                    f"length={len(case_action_ids)} tokens"
+                )
+            except Exception as e:
+                logger.warning(
+                    f"[SingleTurnExecutor] Failed to generate case response from label: {e}"
+                )
+
+        # 将 case_response 存入 output，保持 code 和 case 的配对关系
+        # 注意：不再用 case_response 覆盖 output["label"]，
+        #       label 保持原始 case_prompt，case_response 单独存储
+        output["case_response"] = case_response_text
+
+        # reward 不在此处计算，留给 generate_responses() 收集 N 个 output 后批量计算
         return output
 
     async def _fetch_rewards_via_func(self, queries_list, prompts_list, labels_list):

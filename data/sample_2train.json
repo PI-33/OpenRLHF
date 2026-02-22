@@ -1,0 +1,30 @@
+[
+  {
+    "dataset": "CodeContests",
+    "question": "You are a cricket coach who wants to partition a set of players into two teams of equal size and a referee. If there are odd players, one of the player becomes the referee. However, if there are even players, the coach himself acts as the referee. Each player has a score (integer) associated with him, known only to the coach. More than one player can have the same score. [If there are zero players, the coach is the referee]                                                                            \n\nThe most fair partitioning for the set is given when F(s1, s2) is minimized, where s1 and s2 are the sets representing the teams.                               \n\nF(s1, s2) = abs(g(s1) - g(s2))                                                     \n\ng(s) = sum of scores of players in s                                                   \n\nHe is in an evil mood today and wants to create the most unfair partitioning. Another issue\nis that players keep coming in for the game and he wants to create teams as and when they come.\n\nThis is too hard for him and he has asked you to help him out. He has asked you \nto create a computer program that can take in scores ( > 0) of players as input and when the input score is 0, return the score of the referee such the most unfair partitioning is obtained. If he should act as the referee, your program should output -1. Your program should stop when the input received is -2.          \n\nINPUT FORMAT                                                                       \n\nA single number, N ( ≤ 1000000000) on every line is given as input with the last input being -2. There will be at most 100000 lines.\n\nOUTPUT FORMAT                                                                      \n\nEvery time your program encounters a '0', you should return the score of the player\nthat acts as referee.\n\nSAMPLE INPUT\n4\n1\n3\n0\n1\n0\n-2\n\nSAMPLE OUTPUT\n3\n-1",
+    "exe_method": "stdin",
+    "solutions": null,
+    "task_id": 4610,
+    "test_time_limit": 1,
+    "example_input": [
+      "4\n1\n3\n0\n1\n0\n-2\n\nSAMPLE\n"
+    ],
+    "example_output": [
+      "3\n-1\n"
+    ]
+  },
+  {
+    "dataset": "CodeContests",
+    "question": "Pravin and Saddam are room-mates.They always solve aptitude questions together. Once, they came across a problem stated as:\n\n\"Find the digit at the unit place that appears in sum of factorials of all numbers between A and B (both inclusive).\"\n\nThough they are good at mathematics ,but this time they are scratching their heads due to computation of  factorials. They seek help from you.\nYour job is to help them by writing a code for them to solve their problem.\n\nInput:\n\nFirst line contains a number T (number of test cases).\n\nNext T lines contains two numbers A and B.\n\nOutput:\n\nPrint T lines of output where each line contains the required answer.\n\nConstraints:\n\n1 ≤ T ≤ 100\n\n1 ≤ A ≤ B ≤18\n\nSAMPLE INPUT\n2\n1 2\n3 5\n\nSAMPLE OUTPUT\n3\n0\n\nExplanation\n\nTest case #1:\n\n1!  +  2!\n\n=1 + 2=03\n\nunit place =3\n\nTest case#2:\n\n3! + 4! +  5!\n\n= 6 + 24  +  120= 150\n\nunit place =0",
+    "exe_method": "stdin",
+    "solutions": null,
+    "task_id": 4888,
+    "test_time_limit": 1,
+    "example_input": [
+      "2\n1 2\n3 5\n\nSAMPLE\n"
+    ],
+    "example_output": [
+      "3\n0\n"
+    ]
+  }
+]
